@@ -4,19 +4,13 @@ A responsive, full-stack Point of Sale (POS) prototype designed for a fast-paced
 
 ## 📋 Table of Contents
 
-* [Project Overview](#project-overview)
-
-* [System Architecture](#system-architecture)
-
-* [Tech Stack & Constraints](#tech-stack--constraints)
-
-* [Database Schema](#database-schema)
-
-* [API Endpoints](#api-endpoints)
-
-* [Getting Started](#getting-started)
-
-* [Submission Deliverables](#submission-deliverables)
+- [Project Overview](#project-overview)
+- [System Architecture](#system-architecture)
+- [Tech Stack & Constraints](#tech-stack--constraints)
+- [Database Schema](#database-schema)
+- [API Endpoints](#api-endpoints)
+- [Getting Started](#getting-started)
+- [Submission Deliverables](#submission-deliverables)
 
 ## 🎯 Project Overview
 
