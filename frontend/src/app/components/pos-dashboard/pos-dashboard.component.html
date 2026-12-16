@@ -1,0 +1,211 @@
+<div class="grid min-h-screen grid-cols-1 bg-[#f7f4ef] text-[#261c15] lg:grid-cols-[minmax(0,1fr)_390px]">
+  <!-- Left Pane: Pastry Grid & Category Filter Tabs -->
+  <section class="flex flex-col gap-4 overflow-y-auto p-6" aria-label="Pastry Catalog">
+    <header class="flex items-center justify-between gap-4">
+      <div>
+        <h1 class="m-0 text-2xl font-bold tracking-tight">Pastry Shop POS</h1>
+        <p class="mt-0.5 text-sm text-[#6d5c4f]">Tap any item to add to the current order</p>
+      </div>
+      <button
+        type="button"
+        class="cursor-pointer rounded-lg border border-[#cfc4b7] bg-white px-3.5 py-2 text-sm font-semibold text-[#261c15] transition hover:bg-[#faf7f3] disabled:cursor-not-allowed disabled:opacity-50"
+        (click)="pos.loadPastries()"
+        [disabled]="pos.loading$ | async"
+      >
+        Refresh Stock
+      </button>
+    </header>
+
+    <!-- Category Filter Tabs -->
+    <nav class="flex flex-wrap gap-2" aria-label="Pastry Categories">
+      @for (category of (pos.categories$ | async) ?? []; track category) {
+        <button
+          type="button"
+          class="min-h-11 cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition"
+          [class]="
+            (pos.selectedCategory$ | async) === category
+              ? 'border-[#9c5a2b] bg-[#9c5a2b] text-white'
+              : 'border-[#d8cfc4] bg-white text-[#3b2b20] hover:border-[#9c5a2b]'
+          "
+          (click)="pos.selectCategory(category)"
+        >
+          {{ category }}
+        </button>
+      }
+    </nav>
+
+    <!-- Error Banner -->
+    @if (pos.errorMessage$ | async; as errorMsg) {
+      <div
+        class="rounded-lg border border-[#f5c2be] bg-[#fdeceb] px-4 py-3 text-sm font-medium text-[#9e2a22]"
+        role="alert"
+      >
+        <span>{{ errorMsg }}</span>
+      </div>
+    }
+
+    <!-- Last Order Receipt Banner -->
+    @if (pos.lastReceipt$ | async; as receipt) {
+      <div
+        class="flex flex-col gap-1.5 rounded-[10px] border border-[#b8dfc8] bg-[#eaf6ef] px-4 py-3.5 text-[#17492d]"
+        role="status"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <strong>Order Completed: {{ receipt.orderNumber }}</strong>
+          <span>{{ receipt.orderDate | date: 'shortTime' }}</span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span>Subtotal: {{ receipt.subTotal | currency: 'MYR ' }}</span>
+          <span>SST (6%): {{ receipt.taxAmount | currency: 'MYR ' }}</span>
+          <strong>Total: {{ receipt.grandTotal | currency: 'MYR ' }}</strong>
+        </div>
+      </div>
+    }
+
+    <!-- Loading / Pastry Grid -->
+    @if (pos.loading$ | async) {
+      <div class="p-8 text-center text-[#6d5c4f]">Loading available pastries...</div>
+    } @else {
+      @let items = (pos.filteredPastries$ | async) ?? [];
+      @if (items.length === 0) {
+        <div class="p-8 text-center text-[#6d5c4f]">No available pastries in this category.</div>
+      } @else {
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-4">
+          @for (pastry of items; track pastry.id) {
+            <button
+              type="button"
+              class="flex cursor-pointer flex-col overflow-hidden rounded-[14px] border border-[#e5ddd3] bg-white p-0 text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
+              (click)="pos.addToCart(pastry)"
+              [disabled]="pastry.stockQuantity <= 0"
+            >
+              <div class="relative h-[135px] w-full bg-[#efe7dd]">
+                <img
+                  class="block h-full w-full object-cover"
+                  [src]="pastry.imageUrl || 'https://placehold.co/400x260/f8efe6/5c3a21?text=Pastry'"
+                  [alt]="pastry.name"
+                  loading="lazy"
+                />
+                <span
+                  class="absolute top-2 right-2 rounded-full bg-[#261c15]/80 px-2.5 py-1 text-xs font-semibold text-white"
+                >
+                  {{ pastry.stockQuantity }} left
+                </span>
+              </div>
+              <div class="flex flex-col gap-1 p-3.5">
+                <span class="text-[0.72rem] font-bold tracking-wider text-[#9c5a2b] uppercase">
+                  {{ pastry.category }}
+                </span>
+                <h2 class="m-0 text-base font-semibold text-[#261c15]">{{ pastry.name }}</h2>
+                <div class="mt-1 text-[1.05rem] font-bold text-[#1f5c3a]">
+                  {{ pastry.price | currency: 'MYR ' }}
+                </div>
+              </div>
+            </button>
+          }
+        </div>
+      }
+    }
+  </section>
+
+  <!-- Right Pane: Dynamic Cart & 6% SST Checkout -->
+  <aside
+    class="flex max-h-none flex-col justify-between border-t-2 border-[#e5ddd3] bg-white lg:max-h-screen lg:border-t-0 lg:border-l"
+    aria-label="Current Order Cart"
+  >
+    @let summary = (pos.cartSummary$ | async)!;
+
+    <header class="flex items-center justify-between border-b border-[#eee7de] px-6 py-5">
+      <div>
+        <h2 class="m-0 text-xl font-bold">Current Order</h2>
+        <span class="text-sm text-[#6d5c4f]">{{ summary.totalItemCount }} item(s)</span>
+      </div>
+      @if (summary.items.length > 0) {
+        <button
+          type="button"
+          class="cursor-pointer border-0 bg-transparent text-sm font-semibold text-[#b3392b] hover:underline"
+          (click)="pos.clearCart()"
+        >
+          Clear
+        </button>
+      }
+    </header>
+
+    <div class="flex flex-1 flex-col gap-3.5 overflow-y-auto px-6 py-4">
+      @if (summary.items.length === 0) {
+        <div class="my-auto px-4 py-8 text-center text-[#7a695c]">
+          <p class="m-0 font-medium">Your order cart is empty.</p>
+          <span class="text-sm">Select pastries from the grid to start a ticket.</span>
+        </div>
+      } @else {
+        @for (line of summary.items; track line.pastry.id) {
+          <div class="grid grid-cols-[1fr_auto_auto] items-center gap-3 border-b border-[#f2ece4] pb-3.5">
+            <div>
+              <div class="text-[0.95rem] font-semibold">{{ line.pastry.name }}</div>
+              <div class="text-xs text-[#7a695c]">{{ line.pastry.price | currency: 'MYR ' }} each</div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                class="h-[34px] w-[34px] cursor-pointer rounded-lg border border-[#d8cfc4] bg-[#faf7f3] text-lg leading-none font-bold hover:bg-[#efe7dd]"
+                aria-label="Decrease quantity"
+                (click)="pos.updateQuantity(line.pastry.id, -1)"
+              >
+                −
+              </button>
+              <span class="min-w-6 text-center font-bold">{{ line.quantity }}</span>
+              <button
+                type="button"
+                class="h-[34px] w-[34px] cursor-pointer rounded-lg border border-[#d8cfc4] bg-[#faf7f3] text-lg leading-none font-bold hover:bg-[#efe7dd]"
+                aria-label="Increase quantity"
+                (click)="pos.updateQuantity(line.pastry.id, 1)"
+              >
+                +
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 text-[0.95rem] font-bold">
+              <span>{{ line.lineTotal | currency: 'MYR ' }}</span>
+              <button
+                type="button"
+                class="cursor-pointer border-0 bg-transparent p-1 text-sm text-[#9e3b2b] hover:text-[#732318]"
+                aria-label="Remove item"
+                (click)="pos.removeFromCart(line.pastry.id)"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        }
+      }
+    </div>
+
+    <footer class="flex flex-col gap-2.5 border-t border-[#e5ddd3] bg-[#fcfaf7] px-6 py-5">
+      <div class="flex justify-between text-[0.95rem]">
+        <span>Subtotal</span>
+        <span>{{ summary.subTotal | currency: 'MYR ' }}</span>
+      </div>
+      <div class="flex justify-between text-[0.95rem]">
+        <span>SST (6%)</span>
+        <span>{{ summary.taxAmount | currency: 'MYR ' }}</span>
+      </div>
+      <div class="flex justify-between border-t border-dashed border-[#d8cfc4] pt-2 text-[1.15rem] font-extrabold">
+        <span>Grand Total</span>
+        <span>{{ summary.grandTotal | currency: 'MYR ' }}</span>
+      </div>
+
+      <button
+        type="button"
+        class="mt-2 min-h-12 cursor-pointer rounded-[10px] border-0 bg-[#1f5c3a] px-4 py-3 text-base font-bold text-white transition hover:bg-[#17482d] disabled:cursor-not-allowed disabled:bg-[#b7c4bc]"
+        [disabled]="summary.items.length === 0 || (pos.submitting$ | async)"
+        (click)="pos.checkout()"
+      >
+        @if (pos.submitting$ | async) {
+          Processing Order...
+        } @else {
+          Complete Order ({{ summary.grandTotal | currency: 'MYR ' }})
+        }
+      </button>
+    </footer>
+  </aside>
+</div>
